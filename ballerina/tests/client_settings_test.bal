@@ -17,6 +17,7 @@
 // Tests of the HTTP settings that the connector also applies to its credential provider. They need no AWS account.
 
 import ballerina/http;
+import ballerina/io;
 import ballerina/test;
 import ballerinax/aws;
 import ballerinax/aws.auth;
@@ -329,6 +330,74 @@ isolated function testInitFailsForAMissingCertFile() {
         secureSocket: {cert: "tests/resources/missing-ca.pem"}
     });
     test:assertTrue(sesClient is error);
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testProxyPasswordWithoutUserNameIsDropped() {
+    aws:ClientConfig clientConfig = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        proxy: {host: "proxy.internal", port: 3128, password: "proxyPassword"}
+    });
+    test:assertEquals(clientConfig?.proxy, <aws:ProxyConfig>{host: "proxy.internal", port: 3128});
+}
+
+function retryConfigsThatKeepTheProviderDefaults() returns map<[http:RetryConfig]> => {
+    "zero count": [{count: 0, interval: 2}],
+    "default count": [{interval: 2, maxWaitInterval: 10}],
+    "empty": [{}]
+};
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP], dataProvider: retryConfigsThatKeepTheProviderDefaults}
+isolated function testRetryConfigWithoutRetriesKeepsTheProviderDefaults(http:RetryConfig retryConfig) {
+    test:assertTrue(toAwsClientConfig({auth: staticAuthConfig(), region: aws:US_EAST_1, retryConfig}).retryConfig is ());
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testStatusCodesOutsideTheHttpRangeAreDropped() {
+    aws:RetryConfig? mixed = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        retryConfig: {count: 2, statusCodes: [42, 429, 600, 503]}
+    }).retryConfig;
+    test:assertEquals(mixed, <aws:RetryConfig>{count: 2, statusCodes: [429, 503]});
+    aws:RetryConfig? invalidOnly = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        retryConfig: {count: 2, statusCodes: [0, 1000]}
+    }).retryConfig;
+    test:assertTrue(invalidOnly is aws:RetryConfig && !invalidOnly.hasKey("statusCodes"));
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testOnlyProvidersThatCallAwsUseTheClientSettings() {
+    test:assertTrue(usesClientSettings(assumeRoleAuthConfig(DIRECT_STS_ENDPOINT)));
+    test:assertTrue(usesClientSettings(<auth:WebIdentityConfig>{roleArn: "arn:aws:iam::000000000000:role/r",
+        webIdentityTokenFile: "token"}));
+    test:assertFalse(usesClientSettings(staticAuthConfig()));
+    test:assertFalse(usesClientSettings(auth:DEFAULT_CREDENTIALS));
+    test:assertFalse(usesClientSettings(<auth:ProfileAuthConfig>{}));
+}
+
+// With static keys the provider gets no client settings, so values that only aws:ClientConfig rejects cannot make
+// the client fail to initialize
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testStaticAuthInitIgnoresTheProviderLimits() returns error? {
+    Client sesClient = check new ({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        proxy: {host: "localhost", port: MOCK_PROXY_AND_STS_PORT, password: "proxyPassword"},
+        retryConfig: {count: 2, statusCodes: [700]}
+    });
+    check sesClient.close();
+}
+
+// A built program only has the jars that Ballerina.toml lists, and the credential provider's HTTP client needs
+// commons-codec for proxy authentication, which no test exercises
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+function testCommonsCodecIsBundledForProxyAuthentication() returns error? {
+    string toml = check io:fileReadString("Ballerina.toml");
+    test:assertTrue(toml.includes("artifactId = \"commons-codec\""), "commons-codec must be a platform dependency");
 }
 
 // ---- the credential provider reaches STS through the proxy of the connector ----

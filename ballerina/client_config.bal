@@ -16,11 +16,15 @@
 
 import ballerina/http;
 import ballerinax/aws;
+import ballerinax/aws.auth;
 
 // The smallest timeout, wait time and idle time (in seconds) that `aws:ClientConfig` accepts
 const decimal MIN_AWS_DURATION = 0.001d;
 
 const int MAX_AWS_RETRY_COUNT = 100;
+
+const int MIN_HTTP_STATUS_CODE = 100;
+const int MAX_HTTP_STATUS_CODE = 599;
 
 // The default of `ConnectionConfig.timeout`. A value that is not set must not reach the provider as if it was set
 const decimal DEFAULT_TIMEOUT = 30d;
@@ -31,8 +35,8 @@ const decimal DEFAULT_TIMEOUT = 30d;
 # (`protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout`) and
 # `http:RetryConfig.backOffFactor` apply to the connector's own `http:Client` only. A value that has no meaning for the
 # provider is left unset, so that its default applies: a `timeout` that is not positive (no timeout for `http:Client`),
-# an unlimited pool size, an `interval` or `maxWaitInterval` of `0`, an empty list of `statusCodes` and a negative retry `count`
-# (the whole `retryConfig`). A `count` above 100 is lowered to 100 and a `maxWaitInterval` below the `interval` is
+# an unlimited pool size, an `interval` or `maxWaitInterval` of `0`, an empty list of `statusCodes`, status codes outside
+# 100 to 599, a proxy `password` without a `userName`, and a retry `count` of `0` or below (the whole `retryConfig`). A `count` above 100 is lowered to 100 and a `maxWaitInterval` below the `interval` is
 # raised to it, which are the limits of `aws:RetryConfig`. A value equal to its default (a `timeout` of 30, the
 # default pool `waitTime` and `minEvictableIdleTime`) is not passed on either, so that it does not override the
 # provider's own default. So the retry, timeout and pool values that `http:Client` accepts never make the provider fail.
@@ -48,7 +52,8 @@ isolated function toAwsClientConfig(ConnectionConfig config) returns aws:ClientC
         if proxy.userName != "" {
             awsProxy.userName = proxy.userName;
         }
-        if proxy.password != "" {
+        // aws:ProxyConfig rejects a password without a user name, which http:ProxyConfig accepts
+        if proxy.userName != "" && proxy.password != "" {
             awsProxy.password = proxy.password;
         }
         clientConfig.proxy = awsProxy;
@@ -83,8 +88,9 @@ isolated function toAwsClientConfig(ConnectionConfig config) returns aws:ClientC
     }
 
     http:RetryConfig? retryConfig = config.retryConfig;
-    // A negative count is meaningless: the provider keeps its default retries
-    if retryConfig is http:RetryConfig && retryConfig.count >= 0 {
+    // A count of 0 (the default of http:RetryConfig) or below would only turn off the provider's default retries,
+    // so the provider keeps them
+    if retryConfig is http:RetryConfig && retryConfig.count > 0 {
         // aws:RetryConfig allows 0 to 100 retries
         aws:RetryConfig awsRetry = {count: retryConfig.count > MAX_AWS_RETRY_COUNT ? MAX_AWS_RETRY_COUNT : retryConfig.count};
         if retryConfig.interval > 0d {
@@ -96,8 +102,12 @@ isolated function toAwsClientConfig(ConnectionConfig config) returns aws:ClientC
                 ? retryConfig.interval : retryConfig.maxWaitInterval;
         }
         int[]? statusCodes = retryConfig.statusCodes;
-        if statusCodes is int[] && statusCodes.length() > 0 {
-            awsRetry.statusCodes = statusCodes;
+        if statusCodes is int[] {
+            // aws:RetryConfig accepts only HTTP status codes (100 to 599)
+            int[] httpStatusCodes = statusCodes.filter(code => code >= MIN_HTTP_STATUS_CODE && code <= MAX_HTTP_STATUS_CODE);
+            if httpStatusCodes.length() > 0 {
+                awsRetry.statusCodes = httpStatusCodes;
+            }
         }
         clientConfig.retryConfig = awsRetry;
     }
@@ -120,4 +130,15 @@ isolated function toAwsClientConfig(ConnectionConfig config) returns aws:ClientC
         clientConfig.poolConfig = awsPool;
     }
     return clientConfig;
+}
+
+# Tells whether the credential provider makes network calls of its own for this authentication configuration, and so
+# uses the client settings: the STS calls of assume-role and web identity, and the calls of IAM Identity Center (SSO).
+# Static keys, profiles, credential processes and the default chain get no client settings, so that settings they
+# would never use cannot make the client fail to initialize.
+#
+# + authConfig - The authentication configuration
+# + return - `true` if the provider uses the client settings
+isolated function usesClientSettings(auth:AuthConfig authConfig) returns boolean {
+    return authConfig is auth:AssumeRoleConfig|auth:WebIdentityConfig|auth:SsoAuthConfig;
 }

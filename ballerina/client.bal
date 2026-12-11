@@ -49,7 +49,9 @@ public isolated client class Client {
         self.host = aws:resolveEndpointHost(SERVICE_NAME, config.region, endpointConfig);
         string baseUrl = aws:resolveEndpoint(SERVICE_NAME, config.region, endpointConfig);
         self.sesClient = check new (baseUrl, httpClientConfig);
-        self.credentialProvider = check new (config.auth, toAwsClientConfig(config));
+        self.credentialProvider = usesClientSettings(config.auth)
+            ? check new (config.auth, toAwsClientConfig(config))
+            : check new (config.auth);
     }
 
     # Creates a contact list.
