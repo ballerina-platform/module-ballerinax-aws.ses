@@ -40,7 +40,7 @@ const decimal DEFAULT_TIMEOUT = 30d;
 # `http:RetryConfig.backOffFactor` apply to the connector's own `http:Client` only. A value that has no meaning for the
 # provider is left unset, so that its default applies: a `timeout` that is not positive (no timeout for `http:Client`),
 # an unlimited pool size, an `interval` or `maxWaitInterval` below one nanosecond, an empty list of `statusCodes`, status codes outside
-# 100 to 599, a proxy `password` without a `userName`, and a retry `count` of `0` or below (the whole `retryConfig`). A `count` above 100 is lowered to 100 and a `maxWaitInterval` below the `interval` is
+# 100 to 599, a proxy `password` without a `userName`, and a retry `count` of `0` or below (the whole `retryConfig`). A `count` above 100 is lowered to 100 and a positive `maxWaitInterval` below the `interval` is
 # raised to it, which are the limits of `aws:RetryConfig`. A value equal to its default (a `timeout` of 30, the
 # default pool `waitTime` and `minEvictableIdleTime`) is not passed on either, so that it does not override the
 # provider's own default. So the retry, timeout and pool values that `http:Client` accepts never make the provider fail.

@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `shareSession`, `handshakeTimeout` and `sessionTimeout`, and `retryConfig.backOffFactor`, apply only to the
   connector's `http:Client`. For the provider, a `retryConfig.count` above 100 is lowered to 100, a `count` of 0 or
   below drops the retry settings, status codes outside 100 to 599 and a proxy `password` without a `userName` are not
-  passed on, and a `maxWaitInterval` below the `interval` is raised to it.
+  passed on, and a positive `maxWaitInterval` below the `interval` is raised to it.
 
 ### Changed
 - With `auth:AssumeRoleConfig`, `auth:WebIdentityConfig` or `auth:SsoAuthConfig`, the STS and IAM Identity Center
