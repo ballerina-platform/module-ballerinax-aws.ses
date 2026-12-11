@@ -18,7 +18,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The package now requires Ballerina Swan Lake Update 13 (`2201.13.0`) or later and `ballerinax/aws` 1.2.0.
 - The package now bundles `commons-codec` 1.17.1, which the Apache HTTP client of the credential provider needs for
   proxy basic authentication, so it is now a `java21` platform package (it was platform-independent).
-- `Client.credentialProvider` is no longer a private field.
 
 ## 3.0.0
 

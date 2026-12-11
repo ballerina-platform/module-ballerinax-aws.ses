@@ -24,6 +24,7 @@ import ballerinax/aws.auth;
 @display {label: "Amazon SES", iconPath: "icon.png"}
 public isolated client class Client {
     private final http:Client sesClient;
+    // Module-visible (not private) so the client-settings tests can reach the provider
     final auth:CredentialProvider credentialProvider;
     private final aws:Region|string region;
     private final string host;
