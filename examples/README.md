@@ -34,6 +34,8 @@ The `ballerinax/aws.ses` connector provides practical examples illustrating usag
 
 ## Running an example
 
+To build the examples against the connector in this repository with `./build.sh build`, first run `./gradlew build -x test` from the repository root. It copies the bundled `commons-codec` jar to `ballerina/lib`, without which `bal pack` fails; skip the tests there, as the full suite needs a real AWS account.
+
 Execute the following commands to build an example from the source:
 
 * To build an example:

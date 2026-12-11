@@ -57,13 +57,24 @@ ballerina {
     testCoverageParam = "--code-coverage --coverage-format=xml --excludes=\"modules/oas/**\""
     connector = true
     langVersion = ballerinaLangVersion
-    platform = "any"
+    platform = "java21"
+}
+
+configurations {
+    externalJars
+}
+
+dependencies {
+    externalJars(group: 'commons-codec', name: 'commons-codec', version: "${commonsCodecVersion}") {
+        transitive = false
+    }
 }
 
 task updateTomlFiles {
     doLast {
         def newBallerinaToml = ballerinaTomlFilePlaceHolder.text.replace("@project.version@", project.version)
         newBallerinaToml = newBallerinaToml.replace("@toml.version@", tomlVersion)
+        newBallerinaToml = newBallerinaToml.replace("@commons.codec.version@", project.commonsCodecVersion)
         ballerinaTomlFile.text = newBallerinaToml
     }
 }
@@ -85,6 +96,9 @@ task commitTomlFiles {
 clean {
     delete 'build'
 }
+
+build.dependsOn copyToLib
+test.dependsOn copyToLib
 
 publishToMavenLocal.dependsOn build
 publish.dependsOn build

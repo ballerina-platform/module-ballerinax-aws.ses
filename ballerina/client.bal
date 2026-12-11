@@ -24,7 +24,8 @@ import ballerinax/aws.auth;
 @display {label: "Amazon SES", iconPath: "icon.png"}
 public isolated client class Client {
     private final http:Client sesClient;
-    private final auth:CredentialProvider credentialProvider;
+    // Module-visible (not private) so the client-settings tests can reach the provider
+    final auth:CredentialProvider credentialProvider;
     private final aws:Region|string region;
     private final string host;
 
@@ -48,7 +49,9 @@ public isolated client class Client {
         self.host = aws:resolveEndpointHost(SERVICE_NAME, config.region, endpointConfig);
         string baseUrl = aws:resolveEndpoint(SERVICE_NAME, config.region, endpointConfig);
         self.sesClient = check new (baseUrl, httpClientConfig);
-        self.credentialProvider = check new (config.auth);
+        self.credentialProvider = usesClientSettings(config.auth)
+            ? check new (config.auth, toAwsClientConfig(config))
+            : check new (config.auth);
     }
 
     # Creates a contact list.
