@@ -392,6 +392,32 @@ isolated function testStaticAuthInitIgnoresTheProviderLimits() returns error? {
     check sesClient.close();
 }
 
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testRetryIntervalsBelowANanosecondAreDropped() {
+    aws:RetryConfig? tiny = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        retryConfig: {count: 1, interval: 0.0000000001, maxWaitInterval: 0.0000000004}
+    }).retryConfig;
+    test:assertEquals(tiny, <aws:RetryConfig>{count: 1});
+    aws:RetryConfig? small = toAwsClientConfig({
+        auth: staticAuthConfig(),
+        region: aws:US_EAST_1,
+        retryConfig: {count: 1, interval: 0.0001}
+    }).retryConfig;
+    test:assertEquals(small, <aws:RetryConfig>{count: 1, interval: 0.0001d});
+}
+
+@test:Config {groups: [CLIENT_SETTINGS_GROUP]}
+isolated function testInitSucceedsWithARetryIntervalBelowANanosecond() returns error? {
+    Client sesClient = check new ({
+        auth: assumeRoleAuthConfig(DIRECT_STS_ENDPOINT),
+        region: aws:US_EAST_1,
+        retryConfig: {count: 1, interval: 0.0000000001}
+    });
+    check sesClient.close();
+}
+
 // A built program only has the jars that Ballerina.toml lists, and the credential provider's HTTP client needs
 // commons-codec for proxy authentication, which no test exercises
 @test:Config {groups: [CLIENT_SETTINGS_GROUP]}

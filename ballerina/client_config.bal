@@ -23,6 +23,10 @@ const decimal MIN_AWS_DURATION = 0.001d;
 
 const int MAX_AWS_RETRY_COUNT = 100;
 
+// The smallest retry interval (in seconds) that `aws:ClientConfig` accepts: it rounds durations to nanoseconds and
+// rejects a zero interval
+const decimal MIN_AWS_RETRY_INTERVAL = 0.000000001d;
+
 const int MIN_HTTP_STATUS_CODE = 100;
 const int MAX_HTTP_STATUS_CODE = 599;
 
@@ -35,7 +39,7 @@ const decimal DEFAULT_TIMEOUT = 30d;
 # (`protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout`) and
 # `http:RetryConfig.backOffFactor` apply to the connector's own `http:Client` only. A value that has no meaning for the
 # provider is left unset, so that its default applies: a `timeout` that is not positive (no timeout for `http:Client`),
-# an unlimited pool size, an `interval` or `maxWaitInterval` of `0`, an empty list of `statusCodes`, status codes outside
+# an unlimited pool size, an `interval` or `maxWaitInterval` below one nanosecond, an empty list of `statusCodes`, status codes outside
 # 100 to 599, a proxy `password` without a `userName`, and a retry `count` of `0` or below (the whole `retryConfig`). A `count` above 100 is lowered to 100 and a `maxWaitInterval` below the `interval` is
 # raised to it, which are the limits of `aws:RetryConfig`. A value equal to its default (a `timeout` of 30, the
 # default pool `waitTime` and `minEvictableIdleTime`) is not passed on either, so that it does not override the
@@ -93,10 +97,10 @@ isolated function toAwsClientConfig(ConnectionConfig config) returns aws:ClientC
     if retryConfig is http:RetryConfig && retryConfig.count > 0 {
         // aws:RetryConfig allows 0 to 100 retries
         aws:RetryConfig awsRetry = {count: retryConfig.count > MAX_AWS_RETRY_COUNT ? MAX_AWS_RETRY_COUNT : retryConfig.count};
-        if retryConfig.interval > 0d {
+        if retryConfig.interval >= MIN_AWS_RETRY_INTERVAL {
             awsRetry.interval = retryConfig.interval;
         }
-        if retryConfig.maxWaitInterval > 0d {
+        if retryConfig.maxWaitInterval >= MIN_AWS_RETRY_INTERVAL {
             // aws:RetryConfig rejects an interval above the maximum wait; the wait is then the interval
             awsRetry.maxWaitInterval = retryConfig.maxWaitInterval < retryConfig.interval
                 ? retryConfig.interval : retryConfig.maxWaitInterval;
