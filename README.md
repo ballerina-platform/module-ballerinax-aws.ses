@@ -175,6 +175,26 @@ ses:Client ses = check new ({
 
 > **Note:** Beyond the three options above, the `auth` field also accepts `auth:AssumeRoleConfig` (STS assume-role), `auth:WebIdentityConfig` (web identity / OIDC), `auth:SsoAuthConfig` (IAM Identity Center), and `auth:ProcessAuthConfig` (external credential process). See the [`Ballerina AWS`](https://central.ballerina.io/ballerinax/aws/latest) documentation for details.
 
+### Proxy, TLS, timeout, retry and pool settings
+
+The `proxy`, `secureSocket`, `timeout`, `retryConfig` and `poolConfig` fields of `ConnectionConfig` apply to the connector's own HTTP client and also to the credential provider, which makes its own HTTP calls to STS (`auth:AssumeRoleConfig`, `auth:WebIdentityConfig`), IAM Identity Center (`auth:SsoAuthConfig`) and the container and instance profile endpoints. For example, behind a TLS-inspecting proxy:
+
+```ballerina
+ses:Client ses = check new ({
+    auth: {
+        roleArn: "<ROLE_ARN>",
+        sourceCredentials: auth:DEFAULT_CREDENTIALS
+    },
+    region: aws:US_EAST_1,
+    proxy: {host: "proxy.internal", port: 3128},
+    secureSocket: {cert: "/etc/ssl/private-ca.pem"}
+});
+```
+
+The `secureSocket` fields `enable`, `cert`, `key` and `verifyHostName`, the `retryConfig` fields `count`, `interval`, `maxWaitInterval` and `statusCodes`, and the `poolConfig` fields `maxActiveConnections`, `waitTime` and `minEvictableIdleTime` carry over. `secureSocket.protocol`, `certValidation`, `ciphers`, `shareSession`, `handshakeTimeout`, `sessionTimeout` and `retryConfig.backOffFactor` apply only to the connector's HTTP client, and so do all other HTTP fields. Only non-default values are passed on: a `timeout` of 30, the default pool `waitTime` and `minEvictableIdleTime`, a timeout, wait time or idle time below 0.001 seconds, an unlimited pool and a retry `interval` or `maxWaitInterval` of `0` are left unset, so the credential provider keeps its defaults. A `retryConfig.count` above 100 is lowered to 100 for the provider, a negative `count` drops its retry settings, and a `maxWaitInterval` below the `interval` is raised to it. An invalid proxy port or a missing certificate file still fails the initialization.
+
+Setting `secureSocket.enable` or `secureSocket.verifyHostName` to `false` turns off certificate checks for the service and for the credential calls alike, and logs a warning. Use it only for local development and testing. Credentials resolved by the AWS SDK itself (environment variables, profile files) do not use these settings.
+
 ## Examples
 
 The `aws.ses` connector provides practical examples illustrating usage in various scenarios. Explore these [examples](https://github.com/ballerina-platform/module-ballerinax-aws.ses/tree/master/examples).
@@ -195,7 +215,7 @@ The `aws.ses` connector provides practical examples illustrating usage in variou
 
    > **Note:** After installation, remember to set the `JAVA_HOME` environment variable to the directory where JDK was installed.
 
-2. Download and install [Ballerina Swan Lake](https://ballerina.io/).
+2. Download and install [Ballerina Swan Lake](https://ballerina.io/) Update 13 (2201.13.0) or later.
 
 3. Download and install [Docker](https://www.docker.com/get-started).
 
